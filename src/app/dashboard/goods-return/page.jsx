@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { viewHtml, printHtml } from '@/utils/printWindow';
+import { sizeAlreadyInName } from '@/utils/itemSize';
 import {
   Search, Loader2, X, Eye, Printer, Download,
   CheckCircle, AlertTriangle, ChevronDown, Package,
@@ -554,7 +555,7 @@ function getGoodsReturnPrintHTML(returnData, returnItemsList, challan, order) {
 
     let descText = `<strong>${it.product}</strong>`;
     let details = [];
-    if (it.size && !it.product?.toLowerCase().includes(it.size.toLowerCase().replace(/[×x]/g, 'x'))) details.push(it.size);
+    if (it.size && !sizeAlreadyInName(it.product, it.size)) details.push(it.size);
     if (it.lengthDisplay && it.lengthDisplay !== "0'-0\"") details.push(it.lengthDisplay);
     if (details.length) descText += ` <span class="item-detail">${details.join(' · ')}</span>`;
 

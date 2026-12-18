@@ -3939,6 +3939,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { viewHtml, printHtml } from "@/utils/printWindow";
+import { sizeAlreadyInName } from "@/utils/itemSize";
 import {
   Plus, Trash2, Printer, Search, CheckCircle, AlertTriangle,
   Loader2, Download, Eye, X, EyeOff, ChevronDown,
@@ -4526,20 +4527,7 @@ function getQuotationPrintHTML(order, quotation, hidePrice = false, chargesList 
     }
     let descText = `<strong>${it.product}</strong>`;
     let details = [];
-    if (it.size) {
-      const sizeWithoutSpaces = it.size.replace(/\s/g, '').toLowerCase();
-      const productLower = (it.product || '').replace(/\s/g, '').toLowerCase();
-      const sizeVariations = [
-        sizeWithoutSpaces,
-        sizeWithoutSpaces.replace(/×/g, 'x'),
-        sizeWithoutSpaces.replace(/x/g, '×'),
-        sizeWithoutSpaces.replace(/"/g, ''),
-        sizeWithoutSpaces.replace(/×/g, 'x').replace(/"/g, ''),
-        sizeWithoutSpaces.replace(/x/g, '×').replace(/"/g, ''),
-      ];
-      const sizeAlreadyInName = sizeVariations.some(v => v && productLower.includes(v));
-      if (!sizeAlreadyInName) details.push(it.size);
-    }
+    if (it.size && !sizeAlreadyInName(it.product, it.size)) details.push(it.size);
     if (it.specification?.trim()) details.push(`(${it.specification})`);
     const ld = it.lengthDisplay || "";
     if (ld && ld !== "0'-0\"" && ld !== "'-\"" && ld !== "-") details.push(ld);
