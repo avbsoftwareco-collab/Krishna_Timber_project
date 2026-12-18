@@ -4899,6 +4899,13 @@ export default function QuotationOnlyBilling() {
       setError("Customer name aur at least ek item chahiye");
       return;
     }
+    // Items without a quantity are dropped from the saved quotation, which
+    // would save it with no items and an empty PDF. Stop instead.
+    const itemsWithoutQty = getAllItems().filter((i) => i.product && !(i.quantity || i.calculatedQty));
+    if (itemsWithoutQty.length > 0) {
+      setError(`In items ki quantity bharo: ${itemsWithoutQty.map((i) => i.product).join(", ")}`);
+      return;
+    }
     setSaving(true); setError(null);
     try {
       const quotationNo = editingQuotation ? editingQuotation.quotationNo : genQuotationNo();
@@ -5496,6 +5503,13 @@ export default function QuotationOnlyBilling() {
               )}
             </div>
 
+            {error && (
+              <div style={{ margin: "0 20px", display: "flex", alignItems: "center", gap: 12, borderRadius: 12, padding: 12, background: T.errorBg, border: `1px solid ${T.errorBorder}`, color: T.errorColor }}>
+                <AlertTriangle size={18} />
+                <span style={{ flex: 1 }}>{error}</span>
+                <button className="icon-btn" onClick={() => setError(null)}><X size={16} /></button>
+              </div>
+            )}
             <div style={{ padding: 20, borderTop: `1px solid ${T.borderSoft}`, display: "flex", justifyContent: "flex-end", gap: 12 }}>
               <button className="btn-white" onClick={() => { setShowQuotationForm(false); setEditingQuotation(null); resetForm(); }}>Cancel</button>
               <button className="btn-maroon" disabled={saving} onClick={handleSubmitQuotation}>
