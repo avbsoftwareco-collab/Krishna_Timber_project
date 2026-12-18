@@ -3,6 +3,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { viewHtml, printHtml } from "@/utils/printWindow";
 import {
   Plus,
   Trash2,
@@ -664,12 +665,49 @@ function getChallanPrintHTML(order, challan, hidePrice = false, chargesList = []
   });
 
   const colCount = hidePrice ? 3 : 5;
-  const ITEMS_PER_PAGE = 18;
-  const pages = [];
-  for (let i = 0; i < itemRowsArr.length; i += ITEMS_PER_PAGE) {
-    pages.push(itemRowsArr.slice(i, i + ITEMS_PER_PAGE));
-  }
-  if (pages.length === 0) pages.push([]);
+  // Pages are fixed-height with overflow hidden, so rows that do not fit
+  // would be silently cut off. Rows are split across pages by their real
+  // height: the document is laid out once in a hidden iframe (print styles
+  // applied) and each row and the free table space is measured.
+  // paginateByEstimate is only a fallback when measuring is not possible.
+  const splitByHeights = (rowHeights, spaceContinued, spaceLast) => {
+    const pages = [];
+    let current = [];
+    let used = 0;
+    rowHeights.forEach((h, i) => {
+      if (current.length && used + h > spaceContinued) {
+        pages.push(current);
+        current = [];
+        used = 0;
+      }
+      current.push(i);
+      used += h;
+    });
+    // The last page carries the totals footer, which can be taller than the
+    // "continued" one: move trailing rows onward until the last page fits.
+    const heightOf = (idx) => idx.reduce((s, i) => s + rowHeights[i], 0);
+    while (current.length > 1 && heightOf(current) > spaceLast) {
+      const tail = [];
+      while (current.length > 1 && heightOf(current) > spaceLast) tail.unshift(current.pop());
+      pages.push(current);
+      current = tail;
+    }
+    pages.push(current);
+    return pages.map((idx) => idx.map((i) => itemRowsArr[i]));
+  };
+
+  const paginateByEstimate = () => {
+    const PAGE_ROW_BUDGET = 18; // single-line rows per page
+    const DESC_CHARS_PER_LINE = 48;
+    const EXTRA_LINE_WEIGHT = 0.6;
+    const weights = itemRowsArr.map((rowHtml) => {
+      const descCell = rowHtml.split("</td>")[1] || "";
+      const text = descCell.replace(/<[^>]*>/g, "").replace(/&[a-z#0-9]+;/gi, " ").trim();
+      const lines = Math.max(1, Math.ceil(text.length / DESC_CHARS_PER_LINE));
+      return 1 + (lines - 1) * EXTRA_LINE_WEIGHT;
+    });
+    return splitByHeights(weights, PAGE_ROW_BUDGET, PAGE_ROW_BUDGET);
+  };
 
   let chargesHtml = "";
   if (chargesList.length > 0 && !hidePrice) {
@@ -691,16 +729,49 @@ function getChallanPrintHTML(order, challan, hidePrice = false, chargesList = []
   const footerRightContinued = `<div class="ktp-no-price-box"><div style="font-size:13px;color:#666;">Continued on next page...</div></div>`;
   const consigneeInfoHTML = `<div class="ktp-compact-row"><span class="ktp-info-title-box">CONSIGNOR (DETAILS OF RECEIVER)</span><div class="ktp-compact-field"><span class="ktp-compact-label">Phone No.:</span><span class="ktp-compact-value">${order.customerPhone || ""}</span></div><div class="ktp-compact-field"><span class="ktp-compact-label">Vehicle No.:</span><span class="ktp-compact-value">${order.vehicleNo || ""}</span></div></div><div class="ktp-compact-row"><div class="ktp-compact-field flex-name"><span class="ktp-compact-label">Name:</span><span class="ktp-compact-value">${order.customerName || ""}</span></div><div class="ktp-compact-field"><span class="ktp-compact-label">PO No.:</span><span class="ktp-compact-value">${order.poNumber || ""}</span></div></div><div class="ktp-compact-row"><div class="ktp-compact-field" style="flex:1;"><span class="ktp-compact-label">Address:</span><span class="ktp-compact-value">${order.customerAddress || ""}</span></div></div>`;
 
-  const pagesHTML = pages.map((pageRows, pageIdx) => {
-    const isLastPage = pageIdx === pages.length - 1;
-    const footerRight = isLastPage ? footerRightLast : footerRightContinued;
-    let spacerCells = "";
-    for (let j = 0; j < colCount; j++) spacerCells += `<td>&nbsp;</td>`;
-    const spacerRow = `<tr class="spacer-row">${spacerCells}</tr>`;
-    return `<div class="page-wrapper"><div class="page-content"><div class="ktp-header"><div class="ktp-logo-circle"><img src="/logo.jpeg" alt="KTP" /></div><div class="ktp-header-center"><div class="ktp-brand-name">Krishna</div><div class="ktp-brand-sub">Timber &amp; Plywoods</div><div class="ktp-brand-addr">${SHOP_INFO.address} &nbsp;|&nbsp; Ph.: ${SHOP_INFO.phone}, ${SHOP_INFO.phone2}</div></div><div class="ktp-header-right-space"></div></div><div class="ktp-meta"><div class="ktp-meta-left"><div class="ktp-since">Chhabra's Since 1979</div><div class="ktp-gstin">GSTIN : ${SHOP_INFO.gstin}</div><div class="ktp-cust-gst">Cust. GST No.: <span class="ktp-cust-gst-value">${order.gstCustomerName || ""}</span></div></div><div class="ktp-dc-box"><div class="ktp-dc-title"> Delivery CHALLAN</div><div class="ktp-dc-details">No.: <strong>${challan.challanNo}</strong> &nbsp;&nbsp;&nbsp; Date: <strong>${new Date(challan.challanDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</strong></div></div></div><div class="ktp-info">${consigneeInfoHTML}</div><div class="ktp-table-wrap"><table class="items"><thead><tr><th style="width:35px">S.No.</th><th class="tl">Description of Goods</th>${!hidePrice ? `<th style="width:95px">Quantity</th><th style="width:80px">Rate</th><th style="width:95px">Amount</th>` : `<th style="width:100px">Quantity</th>`}</tr></thead><tbody>${pageRows.join("")}${spacerRow}</tbody></table></div><div class="ktp-footer"><div class="ktp-footer-left"><div class="ktp-terms-section"><div class="ktp-footer-cert">Certified that the particulars given above are true and correct.</div><ul class="ktp-terms-list"><li>Goods once sold will not be taken back or exchanged.</li><li>All disputes are subject to Bhopal jurisdiction only.</li><li>Interest @2% per month will be charged on overdue payments.</li></ul></div><div class="ktp-sig-area"><div class="ktp-sig-box"><div class="ktp-sig-line"></div><div class="ktp-sig-label">Customer Signature</div></div><div class="ktp-sig-box"><div class="ktp-footer-for-inline">For : Krishna Timber &amp; Plywoods</div><div class="ktp-sig-line"></div><div class="ktp-sig-label">Authorised Signatory</div></div></div></div><div class="ktp-footer-right">${footerRight}</div></div></div></div>`;
-  }).join("");
+  const buildDocument = (pages) => {
+    const pagesHTML = pages.map((pageRows, pageIdx) => {
+      const isLastPage = pageIdx === pages.length - 1;
+      const footerRight = isLastPage ? footerRightLast : footerRightContinued;
+      let spacerCells = "";
+      for (let j = 0; j < colCount; j++) spacerCells += `<td>&nbsp;</td>`;
+      const spacerRow = `<tr class="spacer-row">${spacerCells}</tr>`;
+      return `<div class="page-wrapper"><div class="page-content"><div class="ktp-header"><div class="ktp-logo-circle"><img src="/logo.jpeg" alt="KTP" /></div><div class="ktp-header-center"><div class="ktp-brand-name">Krishna</div><div class="ktp-brand-sub">Timber &amp; Plywoods</div><div class="ktp-brand-addr">${SHOP_INFO.address} &nbsp;|&nbsp; Ph.: ${SHOP_INFO.phone}, ${SHOP_INFO.phone2}</div></div><div class="ktp-header-right-space"></div></div><div class="ktp-meta"><div class="ktp-meta-left"><div class="ktp-since">Chhabra's Since 1979</div><div class="ktp-gstin">GSTIN : ${SHOP_INFO.gstin}</div><div class="ktp-cust-gst">Cust. GST No.: <span class="ktp-cust-gst-value">${order.gstCustomerName || ""}</span></div></div><div class="ktp-dc-box"><div class="ktp-dc-title"> Delivery CHALLAN</div><div class="ktp-dc-details">No.: <strong>${challan.challanNo}</strong> &nbsp;&nbsp;&nbsp; Date: <strong>${new Date(challan.challanDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</strong></div></div></div><div class="ktp-info">${consigneeInfoHTML}</div><div class="ktp-table-wrap"><table class="items"><thead><tr><th style="width:35px">S.No.</th><th class="tl">Description of Goods</th>${!hidePrice ? `<th style="width:95px">Quantity</th><th style="width:80px">Rate</th><th style="width:95px">Amount</th>` : `<th style="width:100px">Quantity</th>`}</tr></thead><tbody>${pageRows.join("")}${spacerRow}</tbody></table></div><div class="ktp-footer"><div class="ktp-footer-left"><div class="ktp-terms-section"><div class="ktp-footer-cert">Certified that the particulars given above are true and correct.</div><ul class="ktp-terms-list"><li>Goods once sold will not be taken back or exchanged.</li><li>All disputes are subject to Bhopal jurisdiction only.</li><li>Interest @2% per month will be charged on overdue payments.</li></ul></div><div class="ktp-sig-area"><div class="ktp-sig-box"><div class="ktp-sig-line"></div><div class="ktp-sig-label">Customer Signature</div></div><div class="ktp-sig-box"><div class="ktp-footer-for-inline">For : Krishna Timber &amp; Plywoods</div><div class="ktp-sig-line"></div><div class="ktp-sig-label">Authorised Signatory</div></div></div></div><div class="ktp-footer-right">${footerRight}</div></div></div></div>`;
+    }).join("");
 
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Challan ${challan.challanNo}</title><style>${PRINT_CSS}</style></head><body><div class="action-bar"><button class="action-btn btn-print" onclick="window.print()">🖨️ Print Challan</button><button class="action-btn btn-save" onclick="savePDF()">💾 Save as PDF</button><button class="action-btn btn-close" onclick="window.close()">✕ Close</button></div>${pagesHTML}<script>function savePDF(){var ab=document.querySelector('.action-bar');if(ab)ab.style.display='none';window.print();setTimeout(function(){if(ab)ab.style.display='flex';},1200);}</script></body></html>`;
+    return `<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Challan ${challan.challanNo}</title><style>${PRINT_CSS}</style></head><body><div class="action-bar"><button class="action-btn btn-print" onclick="window.print()">🖨️ Print Challan</button><button class="action-btn btn-save" onclick="savePDF()">💾 Save as PDF</button><button class="action-btn btn-close" onclick="window.close()">✕ Close</button></div>${pagesHTML}<script>function savePDF(){var ab=document.querySelector('.action-bar');if(ab)ab.style.display='none';window.print();setTimeout(function(){if(ab)ab.style.display='flex';},1200);}</script></body></html>`;
+  };
+
+  const paginateByMeasure = () => {
+    if (typeof document === "undefined" || !itemRowsArr.length) return null;
+    const iframe = document.createElement("iframe");
+    iframe.style.cssText = "position:fixed;left:-10000px;top:0;width:220mm;height:300mm;border:0;visibility:hidden;";
+    document.body.appendChild(iframe);
+    try {
+      const doc = iframe.contentWindow.document;
+      // Every row on one "continued" page, then an empty last page; print
+      // rules applied on screen so heights match the printed page.
+      doc.open();
+      doc.write(buildDocument([itemRowsArr, []]).replace("@media print{", "@media all{"));
+      doc.close();
+      const [first, last] = doc.querySelectorAll(".page-wrapper");
+      const freeSpace = (pw) =>
+        pw.querySelector(".ktp-table-wrap").getBoundingClientRect().bottom -
+        pw.querySelector("table.items thead").getBoundingClientRect().bottom;
+      const rowHeights = [...first.querySelectorAll("table.items tbody tr:not(.spacer-row)")]
+        .map((r) => r.getBoundingClientRect().height);
+      const spaceContinued = freeSpace(first) - 1;
+      const spaceLast = freeSpace(last) - 1;
+      if (rowHeights.length !== itemRowsArr.length || !(spaceContinued > 0) || !(spaceLast > 0)) return null;
+      return splitByHeights(rowHeights, spaceContinued, spaceLast);
+    } catch {
+      return null;
+    } finally {
+      iframe.remove();
+    }
+  };
+
+  return buildDocument(paginateByMeasure() || paginateByEstimate());
 }
 
 const apiGet = async (url) => {
@@ -1382,17 +1453,8 @@ export default function ChallanOnlyBilling() {
     setShowChallanForm(true);
   };
 
-  const openPDFView = (html) => {
-    const w = window.open("", "_blank");
-    w.document.write(html);
-    w.document.close();
-  };
-  const openPDFPrint = (html) => {
-    const w = window.open("", "_blank");
-    w.document.write(html);
-    w.document.close();
-    setTimeout(() => { w.focus(); w.print(); }, 600);
-  };
+  const openPDFView = (html) => viewHtml(html);
+  const openPDFPrint = (html) => printHtml(html);
 
   const filteredChallans = challans
     .filter((ch) =>
@@ -1977,17 +2039,7 @@ export default function ChallanOnlyBilling() {
             <div style={{ display: "flex", gap: 10, justifyContent: "center", marginBottom: 16 }}>
               <button className="btn-teal" onClick={() => openPDFView(lastChallanHTML)}><Eye size={16} /> View</button>
               <button className="btn-maroon" onClick={() => openPDFPrint(lastChallanHTML)}><Printer size={16} /> Print</button>
-              <button className="btn-blue" onClick={() => {
-                const w = window.open("", "_blank");
-                w.document.write(lastChallanHTML);
-                w.document.close();
-                setTimeout(() => {
-                  const ab = w.document.querySelector(".action-bar");
-                  if (ab) ab.style.display = "none";
-                  w.print();
-                  setTimeout(() => { if (ab) ab.style.display = "flex"; }, 1200);
-                }, 600);
-              }}>
+              <button className="btn-blue" onClick={() => printHtml(lastChallanHTML, { hideActionBar: true })}>
                 <Download size={16} /> Save PDF
               </button>
             </div>

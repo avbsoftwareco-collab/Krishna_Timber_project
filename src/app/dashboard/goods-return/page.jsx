@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { viewHtml, printHtml } from '@/utils/printWindow';
 import {
   Search, Loader2, X, Eye, Printer, Download,
   CheckCircle, AlertTriangle, ChevronDown, Package,
@@ -956,18 +957,13 @@ const handleSubmitReturn = async () => {
 const viewReturnPrint = (ret) => {
   const challan = challans.find(c => c.challanNo === ret.challanNo);
   const html = getGoodsReturnPrintHTML(ret, ret.items || [], challan, null);
-  const w = window.open('', '_blank');
-  w.document.write(html);
-  w.document.close();
+  viewHtml(html);
 };
 
 const printReturnPrint = (ret) => {
   const challan = challans.find(c => c.challanNo === ret.challanNo);
   const html = getGoodsReturnPrintHTML(ret, ret.items || [], challan, null);
-  const w = window.open('', '_blank');
-  w.document.write(html);
-  w.document.close();
-  setTimeout(() => { w.focus(); w.print(); }, 600);
+  printHtml(html);
 };
 
   // ── Filtered Challans for Picker ──
@@ -986,8 +982,8 @@ const printReturnPrint = (ret) => {
     r.customerName?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const openPDFView = html => { const w = window.open('', '_blank'); w.document.write(html); w.document.close(); };
-  const openPDFPrint = html => { const w = window.open('', '_blank'); w.document.write(html); w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 600); };
+  const openPDFView = html => viewHtml(html);
+  const openPDFPrint = html => printHtml(html);
 
   // ── Loading ──
   if (loading) return (
@@ -1401,17 +1397,7 @@ const printReturnPrint = (ret) => {
               <button className="btn-maroon" style={{ background: 'linear-gradient(135deg,#B91C1C,#DC2626)' }} onClick={() => openPDFPrint(lastReturnHTML)}>
                 <Printer size={16} /> Print
               </button>
-              <button className="btn-blue" onClick={() => {
-                const w = window.open('', '_blank');
-                w.document.write(lastReturnHTML);
-                w.document.close();
-                setTimeout(() => {
-                  const ab = w.document.querySelector('.action-bar');
-                  if (ab) ab.style.display = 'none';
-                  w.print();
-                  setTimeout(() => { if (ab) ab.style.display = 'flex'; }, 1200);
-                }, 600);
-              }}>
+              <button className="btn-blue" onClick={() => printHtml(lastReturnHTML, { hideActionBar: true })}>
                 <Download size={16} /> Save PDF
               </button>
             </div>

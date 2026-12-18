@@ -3938,6 +3938,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { viewHtml, printHtml } from "@/utils/printWindow";
 import {
   Plus, Trash2, Printer, Search, CheckCircle, AlertTriangle,
   Loader2, Download, Eye, X, EyeOff, ChevronDown,
@@ -4375,7 +4376,8 @@ function SearchableSelect({ options, value, onChange, placeholder = "Search...",
   );
 }
 
-const PRINT_CSS = `*{box-sizing:border-box;margin:0;padding:0}
+const PRINT_CSS = `
+*{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Segoe UI',Arial,sans-serif;font-size:15px;color:#000;background:#f5f5f5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .page-wrapper{width:210mm;min-height:297mm;margin:10px auto;background:#fff;box-shadow:0 0 10px rgba(0,0,0,0.1);display:flex;flex-direction:column;page-break-after:always;}
 .page-wrapper:last-child{page-break-after:auto;margin-bottom:10px;}
@@ -4383,7 +4385,9 @@ body{font-family:'Segoe UI',Arial,sans-serif;font-size:15px;color:#000;backgroun
 .action-bar{display:flex;gap:12px;justify-content:center;padding:14px 20px;background:linear-gradient(135deg,#FBF6F0,#F0E6DA);border-bottom:2px solid #E8DCC8;}
 .action-btn{padding:10px 28px;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all 0.2s;letter-spacing:0.3px;}
 .btn-print{background:linear-gradient(135deg,#5a1515,#7B1E1E);color:#fff;box-shadow:0 2px 8px rgba(123,30,30,0.3)}
+.btn-print:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(123,30,30,0.4)}
 .btn-save{background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff;box-shadow:0 2px 8px rgba(59,130,246,0.3)}
+.btn-save:hover{transform:translateY(-1px)}
 .btn-close{background:#fff;color:#333;border:1px solid #ddd;box-shadow:0 1px 4px rgba(0,0,0,0.1)}
 .ktp-header{background:#fff;color:#000;padding:14px 24px 12px;display:flex;align-items:center;gap:20px;border-bottom:2px solid #000;}
 .ktp-logo-circle{width:80px;height:80px;border-radius:50%;border:3px solid #000;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,0.15);}
@@ -4420,19 +4424,24 @@ table.items tbody{height:100%;}
 table.items tbody tr{border-bottom:1px solid #ddd}
 table.items tbody tr:nth-child(even){background:#FAFAFA}
 table.items tbody tr:nth-child(odd){background:#fff}
-table.items td{padding:5px 8px;font-size:12.5px;border-right:1px solid #000;vertical-align:middle;line-height:1.3;color:#000;font-weight:500}
+table.items td{padding:6px 8px;font-size:13px;border-right:1px solid #000;vertical-align:middle;line-height:1.3;color:#000;font-weight:500}
 table.items td.r{white-space:nowrap;}
 table.items td:last-child{border-right:none}
 table.items td.r{text-align:right;font-variant-numeric:tabular-nums}
 table.items td.c{text-align:center}
 table.items .item-detail{font-size:11.5px;color:#444;font-style:italic;font-weight:400;display:inline !important;}
-table.items .spacer-row td{height:auto !important;border-right:1px solid #000;border-bottom:none!important;}
+table.items .erow td{height:38px;border-right:1px solid #000}
+table.items .erow td:last-child{border-right:none}
+table.items .spacer-row{height:100%;}
+table.items .spacer-row td{ height: auto !important;border-right:1px solid #000;border-bottom:none!important;}
 table.items .spacer-row td:last-child{border-right:none!important;}
 .ktp-footer{border:2px solid #000;display:flex;background:#fff;page-break-inside:avoid;margin-bottom:20px;}
 .ktp-footer-left{flex:1;padding:6px 14px;border-right:2px solid #000;display:flex;flex-direction:column;justify-content:space-between;}
 .ktp-footer-cert{font-size:10px;color:#000;line-height:1.3;font-weight:700;margin-bottom:2px;}
+.ktp-footer-for{font-size:12px;font-weight:bold;color:#000;margin-top:4px}
 .ktp-terms-list{list-style:none;padding:0;margin:4px 0 0 0;}
 .ktp-terms-list li{font-size:9px;color:#222;line-height:1.2;padding-left:12px;position:relative;font-weight:600;letter-spacing:0.2px;margin-bottom:2px;}
+.ktp-terms-list li:last-child{margin-bottom:0;}
 .ktp-terms-list li:before{content:"•";color:#000;font-weight:bold;font-size:13px;position:absolute;left:2px;top:-1px;}
 .ktp-sig-area{display:flex;justify-content:space-between;align-items:flex-end;margin-top:6px;gap:10px;padding-bottom:20px;}
 .ktp-sig-box{text-align:center;flex:1;}
@@ -4443,11 +4452,14 @@ table.items .spacer-row td:last-child{border-right:none!important;}
 .ktp-charge-section{border-bottom:1.5px solid #000}
 .ktp-charge-header{padding:3px 12px;font-size:10px;font-weight:bold;color:#000;text-transform:uppercase;letter-spacing:0.5px;background:#FDF8F2;border-bottom:1px solid #ccc;}
 .ktp-charge-row{display:flex;justify-content:space-between;padding:3px 12px;font-size:11px;color:#222;border-bottom:1px solid #e0e0e0;font-weight:500}
+.ktp-charge-row:last-child{border-bottom:none}
+.ktp-charge-name{max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .ktp-charge-amt{font-weight:700;font-variant-numeric:tabular-nums}
 .ktp-total-row{display:flex;justify-content:space-between;padding:4px 12px;font-size:12px;border-bottom:1px solid #ccc;color:#222;}
 .ktp-total-row .ktp-total-label{font-weight:600}
 .ktp-total-row .ktp-total-val{font-weight:700;font-variant-numeric:tabular-nums}
 .ktp-total-row.grand{background:#fff;color:#000;font-size:14px;font-weight:bold;border-bottom:none;padding:6px 12px;border-top:2px solid #000;}
+.ktp-total-row.grand .ktp-total-val{letter-spacing:0.5px}
 .ktp-eoe-line{padding:2px 12px;font-size:9px;color:#666;text-align:right;border-top:1px solid #ccc;letter-spacing:0.5px;font-weight:500}
 .ktp-no-price-box{padding:22px 14px;text-align:center;color:#000;font-weight:bold;font-size:14px;flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;}
 @media print{
@@ -4455,31 +4467,51 @@ html,body{margin:0!important;padding:0!important;background:#fff!important;-webk
 .action-bar{display:none!important}
 .page-wrapper{width:195mm!important;height:282mm!important;min-height:282mm!important;max-height:282mm!important;margin:0!important;padding:0!important;box-shadow:none!important;page-break-after:always!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;}
 .page-wrapper:last-child{page-break-after:auto!important;}
-.page-content{height:282mm!important;min-height:282mm!important;max-height:282mm!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;}
-.ktp-table-wrap{flex:1!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;}
+.page-content{height:288mm!important;min-height:288mm!important;max-height:288mm!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;}
+.ktp-table-wrap{flex:1!important;border-left:2px solid #000!important;border-right:2px solid #000!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;}
 table.items{height:100%!important;flex:1!important;}
 table.items tbody{height:100%!important;}
 table.items .spacer-row{height:100%!important;}
 table.items .spacer-row td{height:100%!important;border-bottom:none!important;}
+table.items .erow td{height:32px!important;}
 *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;}
-table.items tbody tr{page-break-inside:avoid;break-inside:avoid;}
+.ktp-header{background:#fff!important;border-bottom:2px solid #000!important;}
+.ktp-brand-name{color:#7B1E1E!important;}
+.ktp-meta{border-left:2px solid #000!important;border-right:2px solid #000!important;border-bottom:2px solid #000!important;background:#fff!important;}
+.ktp-info{border-left:2px solid #000!important;border-right:2px solid #000!important;border-bottom:2px solid #000!important;background:#fff!important;}
+.ktp-info-title-box{border-left:2px solid #000!important;border-right:2px solid #000!important;}
+.ktp-footer{border:2px solid #000!important;page-break-inside:avoid!important;}
+.ktp-footer-left{border-right:2px solid #000!important;}
+table.items thead tr{background:#fff!important;}
+table.items th{background:#fff!important;color:#000!important;border-right:1.5px solid #000!important;border-bottom:2px solid #000!important;border-top:1.5px solid #000!important;}
+table.items th:last-child{border-right:none!important;}
+table.items td{border-right:1px solid #000!important;}
+table.items td:last-child{border-right:none!important;}
+table.items tbody tr{border-bottom:1px solid #000!important;}
+.ktp-total-row.grand{background:#fff!important;color:#000!important;border-top:2px solid #000!important;}
+.ktp-charge-header{background:#FDF8F2!important;}
+.ktp-logo-circle{border:3px solid #000!important;}
 .ktp-footer{margin-bottom:22px!important;}
+table.items tbody tr { page-break-inside: avoid; break-inside: avoid; }
 }
-@page{size:A4;margin:5mm 5mm 5mm 5mm;}`;
+@page{size:A4;margin:5mm 5mm 5mm 5mm;}
+`;
 
 function getQuotationPrintHTML(order, quotation, hidePrice = false, chargesList = [], gstRate = 0, gstAmount = 0) {
   const regularItems = (quotation.items || []).filter((it) => !it.isCharge);
-  const itemsTotal = regularItems.reduce((s, it) => s + (it.amount || 0), 0);
+  const itemsTotal = regularItems.reduce((s, it) => s + parseFloat(it.amount || 0), 0);
   const chargesTotal = chargesList.reduce((s, ch) => s + ch.amount, 0);
   const subTotalWithCharges = itemsTotal + chargesTotal;
   const calculatedGST = gstRate > 0 ? (subTotalWithCharges * gstRate) / 100 : gstAmount || 0;
-  const quotationTotal = hidePrice ? 0 : subTotalWithCharges + calculatedGST;
+  const finalGrandTotal = subTotalWithCharges + calculatedGST;
+  const roundUpVal = parseFloat(order.roundUp || 0);
+  const quotationTotal = hidePrice ? 0 : (finalGrandTotal + roundUpVal);
 
   let sno = 0;
   const formatQty = (val) => {
     const num = parseFloat(val || 0);
     if (isNaN(num)) return val || "0";
-    return num % 1 === 0 ? num.toString() : num.toFixed(3);
+    return num % 1 === 0 ? num.toString() : parseFloat(num.toFixed(3)).toString();
   };
 
   const itemRowsArr = regularItems.map((it) => {
@@ -4489,134 +4521,142 @@ function getQuotationPrintHTML(order, quotation, hidePrice = false, chargesList 
     const pieces = parseFloat(it.quantity || 0);
     const showPiecesUnits = ["CFT", "RFT", "SQFT"];
     if (showPiecesUnits.includes(it.unit) && pieces > 0) {
-      qtyWithUnit = `${qtyVal} ${it.unit} <span class="item-detail">(${formatQty(pieces)} pcs)</span>`;
+      const pcs = formatQty(pieces);
+      qtyWithUnit = `${qtyVal} ${it.unit} <span class="item-detail">(${pcs} pcs)</span>`;
     }
-
     let descText = `<strong>${it.product}</strong>`;
     let details = [];
-    if (it.size && !it.product?.toLowerCase().includes(it.size.toLowerCase().replace(/[×x]/g, 'x'))) details.push(it.size);
+    if (it.size) {
+      const sizeWithoutSpaces = it.size.replace(/\s/g, '').toLowerCase();
+      const productLower = (it.product || '').replace(/\s/g, '').toLowerCase();
+      const sizeVariations = [
+        sizeWithoutSpaces,
+        sizeWithoutSpaces.replace(/×/g, 'x'),
+        sizeWithoutSpaces.replace(/x/g, '×'),
+        sizeWithoutSpaces.replace(/"/g, ''),
+        sizeWithoutSpaces.replace(/×/g, 'x').replace(/"/g, ''),
+        sizeWithoutSpaces.replace(/x/g, '×').replace(/"/g, ''),
+      ];
+      const sizeAlreadyInName = sizeVariations.some(v => v && productLower.includes(v));
+      if (!sizeAlreadyInName) details.push(it.size);
+    }
     if (it.specification?.trim()) details.push(`(${it.specification})`);
     const ld = it.lengthDisplay || "";
-    if (ld && !ld.match(/^0'-0"$/)) details.push(ld);
-    if (details.length) descText += ` <span class="item-detail">${details.join(" · ")}</span>`;
-
-    return `<tr>
-      <td class="c">${sno}</td>
-      <td class="tl">${descText}</td>
-      ${!hidePrice ? `
-        <td class="r">${qtyWithUnit}</td>
-        <td class="r">₹${parseFloat(it.rate || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
-        <td class="r"><strong>₹${(it.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</strong></td>
-      ` : `<td class="r">${qtyWithUnit}</td>`}
-    </tr>`;
+    if (ld && ld !== "0'-0\"" && ld !== "'-\"" && ld !== "-") details.push(ld);
+    if (details.length) descText += ` <span class="item-detail" style="display:inline;">${details.join(" · ")}</span>`;
+    return `<tr><td class="c">${sno}</td><td class="tl">${descText}</td>${!hidePrice ? `<td class="r">${qtyWithUnit}</td><td class="r">₹${parseFloat(it.rate || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td><td class="r"><strong>₹${parseFloat(it.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</strong></td>` : `<td class="r">${qtyWithUnit}</td>`}</tr>`;
   });
 
   const colCount = hidePrice ? 3 : 5;
-  const ITEMS_PER_PAGE = 18;
-  const pages = [];
-  for (let i = 0; i < itemRowsArr.length; i += ITEMS_PER_PAGE) {
-    pages.push(itemRowsArr.slice(i, i + ITEMS_PER_PAGE));
-  }
-  if (pages.length === 0) pages.push([]);
+  // Pages are fixed-height with overflow hidden, so rows that do not fit
+  // would be silently cut off. Rows are split across pages by their real
+  // height: the document is laid out once in a hidden iframe (print styles
+  // applied) and each row and the free table space is measured.
+  // paginateByEstimate is only a fallback when measuring is not possible.
+  const splitByHeights = (rowHeights, spaceContinued, spaceLast) => {
+    const pages = [];
+    let current = [];
+    let used = 0;
+    rowHeights.forEach((h, i) => {
+      if (current.length && used + h > spaceContinued) {
+        pages.push(current);
+        current = [];
+        used = 0;
+      }
+      current.push(i);
+      used += h;
+    });
+    // The last page carries the totals footer, which can be taller than the
+    // "continued" one: move trailing rows onward until the last page fits.
+    const heightOf = (idx) => idx.reduce((s, i) => s + rowHeights[i], 0);
+    while (current.length > 1 && heightOf(current) > spaceLast) {
+      const tail = [];
+      while (current.length > 1 && heightOf(current) > spaceLast) tail.unshift(current.pop());
+      pages.push(current);
+      current = tail;
+    }
+    pages.push(current);
+    return pages.map((idx) => idx.map((i) => itemRowsArr[i]));
+  };
+
+  const paginateByEstimate = () => {
+    const PAGE_ROW_BUDGET = 18; // single-line rows per page
+    const DESC_CHARS_PER_LINE = 48;
+    const EXTRA_LINE_WEIGHT = 0.6;
+    const weights = itemRowsArr.map((rowHtml) => {
+      const descCell = rowHtml.split("</td>")[1] || "";
+      const text = descCell.replace(/<[^>]*>/g, "").replace(/&[a-z#0-9]+;/gi, " ").trim();
+      const lines = Math.max(1, Math.ceil(text.length / DESC_CHARS_PER_LINE));
+      return 1 + (lines - 1) * EXTRA_LINE_WEIGHT;
+    });
+    return splitByHeights(weights, PAGE_ROW_BUDGET, PAGE_ROW_BUDGET);
+  };
 
   let chargesHtml = "";
-  if (chargesList.length && !hidePrice) {
-    chargesHtml = `<div class="ktp-charge-section"><div class="ktp-charge-header">ADDITIONAL CHARGES</div>${chargesList.map(ch => `<div class="ktp-charge-row"><span>${ch.name}</span><span class="ktp-charge-amt">₹${ch.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>`).join("")}</div>`;
+  if (chargesList.length > 0 && !hidePrice) {
+    chargesHtml = `<div class="ktp-charge-section"><div class="ktp-charge-header">ADDITIONAL CHARGES</div>${chargesList.map((ch) => `<div class="ktp-charge-row"><span class="ktp-charge-name">${ch.name}</span><span class="ktp-charge-amt">₹${ch.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>`).join("")}</div>`;
   }
 
   let footerRightLast = "";
   if (!hidePrice) {
     footerRightLast = `${chargesHtml}
-      <div class="ktp-total-row"><span class="ktp-total-label">Items Total</span><span class="ktp-total-val">₹${itemsTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
-      ${chargesTotal > 0 ? `<div class="ktp-total-row"><span class="ktp-total-label">Charges Total</span><span class="ktp-total-val">₹${chargesTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>` : ""}
-      ${gstRate > 0 ? `
-        <div class="ktp-total-row"><span class="ktp-total-label">Sub Total</span><span class="ktp-total-val">₹${subTotalWithCharges.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
-        <div class="ktp-total-row"><span class="ktp-total-label">GST (${gstRate}%)</span><span class="ktp-total-val">₹${calculatedGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
-      ` : ""}
-      <div class="ktp-total-row grand"><span class="ktp-total-label">GRAND TOTAL</span><span class="ktp-total-val">₹${quotationTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
-      <div class="ktp-eoe-line">E. &amp; O.E.</div>`;
+    <div class="ktp-total-row"><span class="ktp-total-label">Items Total</span><span class="ktp-total-val">₹${itemsTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
+    ${chargesTotal > 0 ? `<div class="ktp-total-row"><span class="ktp-total-label">Charges Total</span><span class="ktp-total-val">₹${chargesTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>` : ""}
+    ${gstRate > 0 ? `<div class="ktp-total-row"><span class="ktp-total-label">Sub Total</span><span class="ktp-total-val">₹${subTotalWithCharges.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
+    <div class="ktp-total-row"><span class="ktp-total-label">GST (${gstRate}%)</span><span class="ktp-total-val">₹${calculatedGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>` : ""}
+    ${roundUpVal !== 0 ? `<div class="ktp-total-row"><span class="ktp-total-label">Round ${roundUpVal > 0 ? 'Up' : 'Off'}</span><span class="ktp-total-val">${roundUpVal > 0 ? '+' : ''}₹${roundUpVal.toFixed(2)}</span></div>` : ""}
+    <div class="ktp-total-row grand"><span class="ktp-total-label">GRAND TOTAL</span><span class="ktp-total-val">₹${quotationTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
+    <div class="ktp-eoe-line">E. &amp; O.E.</div>`;
   } else {
     footerRightLast = `<div class="ktp-no-price-box"><div style="font-size:22px;">📋</div><div>QUOTATION</div><div style="font-size:9px;font-weight:normal;color:#999;">For Reference Only</div></div><div class="ktp-eoe-line">E. &amp; O.E.</div>`;
   }
+
   const footerRightContinued = `<div class="ktp-no-price-box"><div style="font-size:13px;color:#666;">Continued on next page...</div></div>`;
+  const customerInfoHTML = `<div class="ktp-compact-row"><span class="ktp-info-title-box">CUSTOMER DETAILS</span><div class="ktp-compact-field"><span class="ktp-compact-label">Phone No.:</span><span class="ktp-compact-value">${order.customerPhone || ""}</span></div><div class="ktp-compact-field"><span class="ktp-compact-label">Valid Till:</span><span class="ktp-compact-value">${order.vehicleNo || "30 Days"}</span></div></div><div class="ktp-compact-row"><div class="ktp-compact-field flex-name"><span class="ktp-compact-label">Name:</span><span class="ktp-compact-value">${order.customerName || ""}</span></div><div class="ktp-compact-field"><span class="ktp-compact-label">Ref No.:</span><span class="ktp-compact-value">${order.poNumber || ""}</span></div></div><div class="ktp-compact-row"><div class="ktp-compact-field" style="flex:1;"><span class="ktp-compact-label">Address:</span><span class="ktp-compact-value">${order.customerAddress || ""}</span></div></div>`;
 
-  const customerInfoHTML = `
-    <div class="ktp-compact-row">
-      <span class="ktp-info-title-box">CUSTOMER DETAILS</span>
-      <div class="ktp-compact-field"><span class="ktp-compact-label">Phone No.:</span><span class="ktp-compact-value">${order.customerPhone || ""}</span></div>
-      <div class="ktp-compact-field"><span class="ktp-compact-label">Valid Till:</span><span class="ktp-compact-value">${order.vehicleNo || "30 Days"}</span></div>
-    </div>
-    <div class="ktp-compact-row">
-      <div class="ktp-compact-field flex-name"><span class="ktp-compact-label">Name:</span><span class="ktp-compact-value">${order.customerName || ""}</span></div>
-      <div class="ktp-compact-field"><span class="ktp-compact-label">Ref No.:</span><span class="ktp-compact-value">${order.poNumber || ""}</span></div>
-    </div>
-    <div class="ktp-compact-row">
-      <div class="ktp-compact-field"><span class="ktp-compact-label">Address:</span><span class="ktp-compact-value">${order.customerAddress || ""}</span></div>
-    </div>`;
+  const buildDocument = (pages) => {
+    const pagesHTML = pages.map((pageRows, pageIdx) => {
+      const isLastPage = pageIdx === pages.length - 1;
+      const footerRight = isLastPage ? footerRightLast : footerRightContinued;
+      let spacerCells = "";
+      for (let j = 0; j < colCount; j++) spacerCells += `<td>&nbsp;</td>`;
+      const spacerRow = `<tr class="spacer-row">${spacerCells}</tr>`;
+      return `<div class="page-wrapper"><div class="page-content"><div class="ktp-header"><div class="ktp-logo-circle"><img src="/logo.jpeg" alt="KTP" /></div><div class="ktp-header-center"><div class="ktp-brand-name">Krishna</div><div class="ktp-brand-sub">Timber &amp; Plywoods</div><div class="ktp-brand-addr">${SHOP_INFO.address} &nbsp;|&nbsp; Ph.: ${SHOP_INFO.phone}, ${SHOP_INFO.phone2}</div></div><div class="ktp-header-right-space"></div></div><div class="ktp-meta"><div class="ktp-meta-left"><div class="ktp-since">Chhabra's Since 1979</div><div class="ktp-gstin">GSTIN : ${SHOP_INFO.gstin}</div><div class="ktp-cust-gst">Cust. GST No.: <span class="ktp-cust-gst-value">${order.gstCustomerName || ""}</span></div></div><div class="ktp-dc-box"><div class="ktp-dc-title">QUOTATION</div><div class="ktp-dc-details">No.: <strong>${quotation.quotationNo}</strong> &nbsp;&nbsp;&nbsp; Date: <strong>${new Date(quotation.quotationDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</strong></div></div></div><div class="ktp-info">${customerInfoHTML}</div><div class="ktp-table-wrap"><table class="items"><thead><tr><th style="width:35px">S.No.</th><th class="tl">Description of Goods</th>${!hidePrice ? `<th style="width:95px">Quantity</th><th style="width:80px">Rate</th><th style="width:95px">Amount</th>` : `<th style="width:100px">Quantity</th>`}</tr></thead><tbody>${pageRows.join("")}${spacerRow}</tbody></table></div><div class="ktp-footer"><div class="ktp-footer-left"><div class="ktp-terms-section"><div class="ktp-footer-cert">This is a computer generated Quotation. Prices are indicative only.</div><ul class="ktp-terms-list"><li>This quotation is valid for 15 days from the date of issue.</li><li>Prices are subject to change without prior notice after validity period.</li><li>GST will be charged extra as applicable at the time of billing.</li><li>50% advance payment required to confirm the order.</li><li>All disputes are subject to Bhopal jurisdiction only.</li></ul></div><div class="ktp-sig-area"><div class="ktp-sig-box"><div class="ktp-sig-line"></div><div class="ktp-sig-label">Customer Signature</div></div><div class="ktp-sig-box"><div class="ktp-footer-for-inline">For : Krishna Timber &amp; Plywoods</div><div class="ktp-sig-line"></div><div class="ktp-sig-label">Authorised Signatory</div></div></div></div><div class="ktp-footer-right">${footerRight}</div></div></div></div>`;
+    }).join("");
 
-  const quotationTerms = `
-    <ul class="ktp-terms-list">
-      <li>This quotation is valid for 15 days from the date of issue.</li>
-      <li>Prices are subject to change without prior notice after validity period.</li>
-      <li>GST will be charged extra as applicable at the time of billing.</li>
-      <li>50% advance payment required to confirm the order.</li>
-      <li>All disputes are subject to Bhopal jurisdiction only.</li>
-    </ul>`;
+    return `<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Quotation ${quotation.quotationNo}</title><style>${PRINT_CSS}</style></head><body><div class="action-bar"><button class="action-btn btn-print" onclick="window.print()">🖨️ Print Quotation</button><button class="action-btn btn-save" onclick="savePDF()">💾 Save as PDF</button><button class="action-btn btn-close" onclick="window.close()">✕ Close</button></div>${pagesHTML}<script>function savePDF(){var ab=document.querySelector('.action-bar');if(ab)ab.style.display='none';window.print();setTimeout(function(){if(ab)ab.style.display='flex';},1200);}</script></body></html>`;
+  };
 
-  const pagesHTML = pages.map((pageRows, pageIdx) => {
-    const isLastPage = pageIdx === pages.length - 1;
-    const footerRight = isLastPage ? footerRightLast : footerRightContinued;
-    let spacerCells = "";
-    for (let j = 0; j < colCount; j++) spacerCells += `<td>&nbsp;</td>`;
-    const spacerRow = `<tr class="spacer-row">${spacerCells}</tr>`;
+  const paginateByMeasure = () => {
+    if (typeof document === "undefined" || !itemRowsArr.length) return null;
+    const iframe = document.createElement("iframe");
+    iframe.style.cssText = "position:fixed;left:-10000px;top:0;width:220mm;height:300mm;border:0;visibility:hidden;";
+    document.body.appendChild(iframe);
+    try {
+      const doc = iframe.contentWindow.document;
+      // Every row on one "continued" page, then an empty last page; print
+      // rules applied on screen so heights match the printed page.
+      doc.open();
+      doc.write(buildDocument([itemRowsArr, []]).replace("@media print{", "@media all{"));
+      doc.close();
+      const [first, last] = doc.querySelectorAll(".page-wrapper");
+      const freeSpace = (pw) =>
+        pw.querySelector(".ktp-table-wrap").getBoundingClientRect().bottom -
+        pw.querySelector("table.items thead").getBoundingClientRect().bottom;
+      const rowHeights = [...first.querySelectorAll("table.items tbody tr:not(.spacer-row)")]
+        .map((r) => r.getBoundingClientRect().height);
+      const spaceContinued = freeSpace(first) - 1;
+      const spaceLast = freeSpace(last) - 1;
+      if (rowHeights.length !== itemRowsArr.length || !(spaceContinued > 0) || !(spaceLast > 0)) return null;
+      return splitByHeights(rowHeights, spaceContinued, spaceLast);
+    } catch {
+      return null;
+    } finally {
+      iframe.remove();
+    }
+  };
 
-    return `<div class="page-wrapper"><div class="page-content">
-      <div class="ktp-header">
-        <div class="ktp-logo-circle"><img src="/logo.jpeg" alt="KTP" /></div>
-        <div class="ktp-header-center">
-          <div class="ktp-brand-name">Krishna</div>
-          <div class="ktp-brand-sub">Timber &amp; Plywoods</div>
-          <div class="ktp-brand-addr">${SHOP_INFO.address} &nbsp;|&nbsp; Ph.: ${SHOP_INFO.phone}, ${SHOP_INFO.phone2}</div>
-        </div>
-        <div class="ktp-header-right-space"></div>
-      </div>
-      <div class="ktp-meta">
-        <div class="ktp-meta-left">
-          <div class="ktp-since">Chhabra's Since 1979</div>
-          <div class="ktp-gstin">GSTIN : ${SHOP_INFO.gstin}</div>
-          <div class="ktp-cust-gst">Cust. GST No.: <span class="ktp-cust-gst-value">${order.gstCustomerName || ""}</span></div>
-        </div>
-        <div class="ktp-dc-box">
-          <div class="ktp-dc-title">QUOTATION</div>
-          <div class="ktp-dc-details">No.: <strong>${quotation.quotationNo}</strong> &nbsp;&nbsp;&nbsp; Date: <strong>${new Date(quotation.quotationDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</strong></div>
-        </div>
-      </div>
-      <div class="ktp-info">${customerInfoHTML}</div>
-      <div class="ktp-table-wrap">
-        <table class="items">
-          <thead>
-            <tr><th style="width:35px">S.No.</th><th class="tl">Description of Goods</th>${!hidePrice ? `<th style="width:95px">Quantity</th><th style="width:80px">Rate</th><th style="width:95px">Amount</th>` : `<th style="width:100px">Quantity</th>`}</tr>
-          </thead>
-          <tbody>${pageRows.join("")}${spacerRow}</tbody>
-        </table>
-      </div>
-      <div class="ktp-footer">
-        <div class="ktp-footer-left">
-          <div>
-            <div class="ktp-footer-cert">This is a computer generated Quotation. Prices are indicative only.</div>
-            ${quotationTerms}
-          </div>
-          <div class="ktp-sig-area">
-            <div class="ktp-sig-box"><div class="ktp-sig-line"></div><div class="ktp-sig-label">Customer Signature</div></div>
-            <div class="ktp-sig-box"><div class="ktp-footer-for-inline">For : Krishna Timber &amp; Plywoods</div><div class="ktp-sig-line"></div><div class="ktp-sig-label">Authorised Signatory</div></div>
-          </div>
-        </div>
-        <div class="ktp-footer-right">${footerRight}</div>
-      </div>
-    </div></div>`;
-  }).join("");
-
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Quotation ${quotation.quotationNo}</title><style>${PRINT_CSS}</style></head><body><div class="action-bar"><button class="action-btn btn-print" onclick="window.print()">🖨️ Print Quotation</button><button class="action-btn btn-save" onclick="savePDF()">💾 Save as PDF</button><button class="action-btn btn-close" onclick="window.close()">✕ Close</button></div>${pagesHTML}<script>function savePDF(){var ab=document.querySelector('.action-bar');if(ab)ab.style.display='none';window.print();setTimeout(function(){if(ab)ab.style.display='flex';},1200);}</script></body></html>`;
+  return buildDocument(paginateByMeasure() || paginateByEstimate());
 }
 
 const apiGet = async (url) => {
@@ -5027,15 +5067,8 @@ export default function QuotationOnlyBilling() {
     setShowQuotationForm(true);
   };
 
-  const openPDFView = (html) => {
-    const w = window.open("", "_blank");
-    w.document.write(html); w.document.close();
-  };
-  const openPDFPrint = (html) => {
-    const w = window.open("", "_blank");
-    w.document.write(html); w.document.close();
-    setTimeout(() => { w.focus(); w.print(); }, 600);
-  };
+  const openPDFView = (html) => viewHtml(html);
+  const openPDFPrint = (html) => printHtml(html);
 
   const filteredQuotations = quotations
     .filter((q) => !searchQuery ||
@@ -5498,16 +5531,7 @@ export default function QuotationOnlyBilling() {
             <div style={{ display: "flex", gap: 10, justifyContent: "center", marginBottom: 16 }}>
               <button className="btn-teal" onClick={() => openPDFView(lastQuotationHTML)}><Eye size={16} /> View</button>
               <button className="btn-maroon" onClick={() => openPDFPrint(lastQuotationHTML)}><Printer size={16} /> Print</button>
-              <button className="btn-blue" onClick={() => {
-                const w = window.open("", "_blank");
-                w.document.write(lastQuotationHTML); w.document.close();
-                setTimeout(() => {
-                  const ab = w.document.querySelector(".action-bar");
-                  if (ab) ab.style.display = "none";
-                  w.print();
-                  setTimeout(() => { if (ab) ab.style.display = "flex"; }, 1200);
-                }, 600);
-              }}>
+              <button className="btn-blue" onClick={() => printHtml(lastQuotationHTML, { hideActionBar: true })}>
                 <Download size={16} /> Save PDF
               </button>
             </div>

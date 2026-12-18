@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect, useRef, Fragment } from 'react';
+import { viewHtml } from '@/utils/printWindow';
 import {
   Loader2, PlusCircle, Search, ChevronDown,
   ChevronUp, Download, Calendar, Eye, EyeOff,
@@ -726,9 +727,7 @@ export default function CustomerLedger() {
       oldAmountDate
     );
     
-    const win = window.open('', '_blank');
-    win.document.write(html);
-    win.document.close();
+    viewHtml(html);
   };
 
   const inputStyle = {
